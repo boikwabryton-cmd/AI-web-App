@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Egg Production Tracker</title>
+  <title>AI Text Processor</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +15,7 @@
       margin: 40px auto;
       padding: 0 16px;
       color: #1f2937;
-      background-color: #ffffff;
+      background-color: #f9fafb;
     }
 
     h1 {
@@ -29,17 +29,30 @@
     }
 
     form {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr auto;
-      gap: 10px;
-      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #ffffff;
+      padding: 18px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
     }
 
-    input {
-      padding: 10px;
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 12px;
       font-size: 1rem;
+      font-family: inherit;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
+      resize: vertical;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
 
     button {
@@ -53,110 +66,110 @@
       cursor: pointer;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background-color: #166534;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     #statusMsg {
-      min-height: 22px;
-      margin-bottom: 14px;
       font-size: 0.95rem;
+      color: #4b5563;
+    }
+
+    #statusMsg.error {
       color: #b91c1c;
-    }
-
-    .total-box {
-      font-size: 1.2rem;
       font-weight: bold;
-      margin: 18px 0;
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    th,
-    td {
+    .result-box {
+      margin-top: 20px;
+      background: #ffffff;
       border: 1px solid #e5e7eb;
-      padding: 10px 12px;
-      text-align: left;
+      border-radius: 8px;
+      padding: 18px;
     }
 
-    th {
-      background-color: #f3f4f6;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+    .result-box h2 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 1.05rem;
+    }
+
+    #resultOutput {
+      white-space: pre-wrap;
+      margin: 0;
+      font-family: inherit;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
-  <h1>Egg Production Tracker</h1>
-  <p class="subtitle">Record a collection, then see the running total — no page reload.</p>
+  <h1>AI Text Processor</h1>
+  <p class="subtitle">Enter text below and process it via <code>/api/process</code>.</p>
 
-  <form id="eggForm">
-    <input type="text" id="shedInput" placeholder="Shed (e.g. Shed A)" required />
-    <input type="date" id="dateInput" required />
-    <input type="number" id="countInput" placeholder="Eggs" min="0" required />
-    <button type="submit">Submit</button>
+  <form id="processForm">
+    <textarea id="textInput" placeholder="Type or paste your prompt or text here..." required></textarea>
+    <div class="actions">
+      <button type="submit" id="submitBtn">Process Text</button>
+      <span id="statusMsg"></span>
+    </div>
   </form>
 
-  <div id="statusMsg"></div>
-
-  <div class="total-box">Total eggs: <span id="totalEggs">0</span></div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>#</th>
-        <th>Shed</th>
-        <th>Date</th>
-        <th>Eggs</th>
-      </tr>
-    </thead>
-    <tbody id="recordsBody"></tbody>
-  </table>
+  <div class="result-box">
+    <h2>Response</h2>
+    <pre id="resultOutput">No output yet.</pre>
+  </div>
 
   <script>
-    const eggForm = document.getElementById("eggForm");
-    const shedInput = document.getElementById("shedInput");
-    const dateInput = document.getElementById("dateInput");
-    const countInput = document.getElementById("countInput");
+    const processForm = document.getElementById("processForm");
+    const textInput = document.getElementById("textInput");
+    const submitBtn = document.getElementById("submitBtn");
     const statusMsg = document.getElementById("statusMsg");
-    const totalEggsEl = document.getElementById("totalEggs");
-    const recordsBody = document.getElementById("recordsBody");
+    const resultOutput = document.getElementById("resultOutput");
 
-    function extractRecords(data) {
-      if (Array.isArray(data)) return data;
-      if (Array.isArray(data.records)) return data.records;
-      return [];
-    }
+    processForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
 
-    function extractTotal(data, records) {
-      if (typeof data.total_eggs_collected === "number") {
-        return data.total_eggs_collected;
+      const text = textInput.value.trim();
+      if (!text) {
+        statusMsg.textContent = "Please enter some text first.";
+        statusMsg.className = "error";
+        return;
       }
-      if (typeof data.total_eggs === "number") {
-        return data.total_eggs;
+
+      submitBtn.disabled = true;
+      statusMsg.textContent = "Processing...";
+      statusMsg.className = "";
+
+      try {
+        const response = await fetch("/api/process", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          statusMsg.textContent = data.error || `Request failed (${response.status})`;
+          statusMsg.className = "error";
+          return;
+        }
+
+        resultOutput.textContent = data.result ?? "";
+        statusMsg.textContent = "Done.";
+        statusMsg.className = "";
+      } catch (err) {
+        statusMsg.textContent = `Network error: ${err.message}`;
+        statusMsg.className = "error";
+      } finally {
+        submitBtn.disabled = false;
       }
-      if (typeof data.running_total === "number") {
-        return data.running_total;
-      }
-      return records.reduce((sum, item) => sum + Number(item.count || 0), 0);
-    }
-
-    function renderTable(records, total) {
-      totalEggsEl.textContent = total;
-      recordsBody.innerHTML = "";
-
-      records.forEach((item, index) => {
-        const row = document.createElement("tr");
-        const shedName = item.name ?? item.shed ?? "";
-        const recordDate = item.date ?? "";
-        const eggCount = item.count ?? 0;
-
-        row.innerHTML = `
-          <td>${index + 1}</td>
-          <td>${shedName}</td>
-          <td>${recordDate}</td>
-          <td>${eggCount}</td>
+    });
+  </script>
+</body>
+</html>
